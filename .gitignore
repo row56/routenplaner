@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Virtuelle Umgebungen
+.venv/
+venv/
+env/
+ENV/
+
+# OSRM-Daten (gross, nicht ins Repo)
+*.osm.pbf
+*.osrm
+*.osrm.*
+
+# Lokale Konfiguration / Secrets
+.env
+.env.*
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Logs / Cache
+*.log
+.cache/
+geocode_cache.sqlite

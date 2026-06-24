@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Route — Tourenoptimierung</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Inter:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b2226;
+    --panel: #0e2a2f;
+    --raised: #133a40;
+    --raised-2: #17464d;
+    --border: #1e4e55;
+    --border-soft: #18424899;
+    --cream: #f1ece0;
+    --dim: #9db4b3;
+    --faint: #6d8786;
+    --coral: #f2664a;
+    --coral-bright: #ff7c5e;
+    --sand: #e3ba6c;
+    --green: #6fc28a;
+    --display: "Space Grotesk", sans-serif;
+    --body: "Inter", sans-serif;
+    --mono: "Space Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: var(--body);
+    background: var(--bg);
+    color: var(--cream);
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--coral); color: #1a0d08; }
+
+  /* ===================== Console (sidebar) ===================== */
+  .console {
+    width: 432px;
+    min-width: 432px;
+    background:
+      radial-gradient(120% 60% at 0% 0%, #103035 0%, var(--panel) 55%);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  .console-head {
+    padding: 22px 26px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 11px;
+  }
+  .brand h1 {
+    margin: 0;
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 25px;
+    letter-spacing: 0.12em;
+    color: var(--cream);
+  }
+  .brand .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--coral); margin-bottom: 4px; }
+  .brand .tag {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
+
+  .console-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 22px 26px 30px;
+  }
+  .console-body::-webkit-scrollbar { width: 9px; }
+  .console-body::-webkit-scrollbar-thumb { background: var(--raised-2); border-radius: 9px; border: 2px solid var(--panel); }
+
+  .lbl {
+    display: block;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: 9px;
+  }
+
+  textarea#addr {
+    width: 100%;
+    height: 168px;
+    resize: vertical;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    color: var(--cream);
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.6;
+    padding: 13px 14px;
+    outline: none;
+    transition: border-color .15s;
+  }
+  textarea#addr::placeholder { color: #4f6a69; }
+  textarea#addr:focus { border-color: var(--coral); }
+
+  .note {
+    margin-top: 9px;
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--faint);
+  }
+  .note code {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--sand);
+    background: #0a1c1f;
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+
+  /* ---- Optionen ---- */
+  .opts { margin-top: 22px; display: flex; flex-direction: column; gap: 4px; }
+
+  .seg { margin-bottom: 16px; }
+  .seg .lbl { margin-bottom: 8px; }
+  .segctl {
+    display: flex;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 3px;
+    gap: 3px;
+  }
+  .segctl button {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--dim);
+    font-family: var(--body);
+    font-size: 13px;
+    font-weight: 500;
+    padding: 8px 0;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+  }
+  .segctl button.on { background: var(--raised-2); color: var(--cream); }
+
+  .toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 0;
+    border-top: 1px solid var(--border-soft);
+    cursor: pointer;
+    user-select: none;
+  }
+  .toggle:last-child { border-bottom: 1px solid var(--border-soft); }
+  .toggle .t-txt { font-size: 13.5px; color: var(--cream); }
+  .toggle .t-sub { font-size: 11.5px; color: var(--faint); margin-top: 2px; }
+  .switch {
+    width: 42px; height: 24px;
+    background: var(--raised);
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    position: relative;
+    flex: none;
+    transition: background .18s;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 2px; left: 2px;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: var(--faint);
+    transition: transform .18s, background .18s;
+  }
+  .toggle.on .switch { background: var(--coral); border-color: var(--coral); }
+  .toggle.on .switch::after { transform: translateX(18px); background: #fff; }
+
+  /* ---- CTA ---- */
+  button.run {
+    margin-top: 22px;
+    width: 100%;
+    padding: 14px;
+    background: var(--coral);
+    color: #210d06;
+    border: none;
+    border-radius: 9px;
+    font-family: var(--display);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    transition: background .15s, transform .05s;
+  }
+  button.run:hover { background: var(--coral-bright); }
+  button.run:active { transform: translateY(1px); }
+  button.run:disabled { opacity: .55; cursor: not-allowed; }
+
+  /* ---- Status ---- */
+  .status { display: none; margin-top: 18px; }
+  .status.on { display: block; }
+  .track { height: 5px; background: var(--raised); border-radius: 4px; overflow: hidden; }
+  .track > i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--coral), var(--sand)); transition: width .3s; }
+  .status .stxt { margin-top: 9px; font-family: var(--mono); font-size: 11px; color: var(--dim); }
+
+  /* ---- Banner ---- */
+  .banner { display: none; margin-top: 16px; padding: 11px 13px; border-radius: 8px; font-size: 12.5px; line-height: 1.5; }
+  .banner.on { display: block; }
+  .banner.warn { background: #2c2316; border: 1px solid #5a4523; color: #e8cd95; }
+  .banner.err  { background: #2e1814; border: 1px solid #693026; color: #f0b3a6; }
+
+  /* ===================== Ergebnis ===================== */
+  .result { display: none; margin-top: 26px; }
+  .result.on { display: block; }
+
+  .totals {
+    display: flex;
+    align-items: flex-end;
+    gap: 22px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--border);
+  }
+  .totals .big {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 44px;
+    line-height: 0.95;
+    letter-spacing: -0.02em;
+    color: var(--cream);
+  }
+  .totals .big span { font-size: 17px; color: var(--dim); font-weight: 500; letter-spacing: 0; }
+  .totals .time { padding-bottom: 4px; }
+  .totals .time .v { font-family: var(--display); font-size: 20px; font-weight: 500; color: var(--sand); }
+  .totals .time .k { font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); }
+  .meta { margin-top: 11px; font-family: var(--mono); font-size: 11px; color: var(--faint); letter-spacing: 0.02em; }
+
+  /* ---- Wegprotokoll-Timeline (Signature) ---- */
+  ol.log { list-style: none; margin: 20px 0 0; padding: 0; }
+  ol.log li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 30px 1fr auto;
+    gap: 13px;
+    padding-bottom: 20px;
+  }
+  ol.log li::before {            /* Verbindungslinie */
+    content: "";
+    position: absolute;
+    left: 14px; top: 26px; bottom: -4px;
+    width: 2px;
+    background: var(--border);
+  }
+  ol.log li:last-child::before { display: none; }
+  ol.log li .node {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    background: var(--raised);
+    border: 2px solid var(--coral);
+    color: var(--coral);
+    font-family: var(--mono); font-size: 12px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 1;
+  }
+  ol.log li.start .node { background: var(--sand); border-color: var(--sand); color: #2a1c06; }
+  ol.log li.back .node { background: var(--raised); border-color: var(--faint); color: var(--faint); font-size: 14px; }
+  ol.log li .info { min-width: 0; }
+  ol.log li .place { font-size: 13px; line-height: 1.4; color: var(--cream); word-break: break-word; }
+  ol.log li .coord { font-family: var(--mono); font-size: 10.5px; color: var(--faint); margin-top: 3px; }
+  ol.log li .leg { text-align: right; white-space: nowrap; padding-top: 1px; }
+  ol.log li .leg .d { font-family: var(--mono); font-size: 12.5px; color: var(--dim); }
+  ol.log li .leg .t { font-family: var(--mono); font-size: 10.5px; color: var(--faint); margin-top: 2px; }
+  ol.log li.back .place { color: var(--faint); }
+
+  .failed-box { margin-top: 8px; }
+  .failed-box .fitem { font-size: 12px; color: var(--coral); font-family: var(--mono); padding: 3px 0; }
+
+  /* ===================== Map ===================== */
+  #map { flex: 1; height: 100%; background: #e8eae6; }
+  .leaflet-container { font-family: var(--body); }
+
+  .marker { position: relative; }
+  .marker .drop {
+    width: 30px; height: 30px;
+    background: var(--coral);
+    border-radius: 50% 50% 50% 0;
+    transform: rotate(-45deg);
+    border: 2.5px solid #fff;
+    box-shadow: 0 3px 8px rgba(20,40,40,.45);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .marker.start .drop { background: var(--sand); }
+  .marker .drop > b {
+    transform: rotate(45deg);
+    font-family: var(--mono); font-size: 12px; font-weight: 700;
+    color: #fff;
+  }
+  .marker.start .drop > b { color: #2a1c06; }
+
+  /* ===================== Empty state ===================== */
+  .empty {
+    position: absolute;
+    inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    pointer-events: none;
+    color: #5e7775;
+    text-align: center;
+    padding: 20px;
+  }
+  .empty.hidden { display: none; }
+  .empty .glyph { font-family: var(--display); font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase; color: #6d8786; }
+  .empty .sub { font-size: 13px; margin-top: 8px; max-width: 280px; line-height: 1.5; }
+
+  @media (max-width: 820px) {
+    body { flex-direction: column; }
+    .console { width: 100%; min-width: 0; height: 54%; border-right: none; border-bottom: 1px solid var(--border); }
+    .map-wrap { height: 46%; }
+  }
+  .map-wrap { flex: 1; position: relative; height: 100%; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+  :focus-visible { outline: 2px solid var(--sand); outline-offset: 2px; }
+</style>
+</head>
+<body>
+  <aside class="console">
+    <div class="console-head">
+      <div class="brand">
+        <h1>ROUTE</h1>
+        <span class="dot"></span>
+      </div>
+      <div class="tag" style="margin-top:6px">Tourenoptimierung · OSRM + OR-Tools</div>
+    </div>
+
+    <div class="console-body">
+      <label class="lbl" for="addr">Adressen — eine pro Zeile</label>
+      <textarea id="addr" spellcheck="false" placeholder="Brandenburger Tor, Berlin
+Alexanderplatz, Berlin
+Schloss Charlottenburg, Berlin
+Mauerpark, Berlin
+52.5163, 13.3777"></textarea>
+      <div class="note">Adressen oder direkt <code>lat, lng</code>. Erste Zeile = Start, wenn fixer Start aktiv ist.</div>
+
+      <div class="opts">
+        <div class="seg" style="margin-top:22px">
+          <span class="lbl">Optimieren nach</span>
+          <div class="segctl" id="segopt">
+            <button data-by="distance" class="on">Kürzeste Strecke</button>
+            <button data-by="duration">Schnellste Zeit</button>
+          </div>
+        </div>
+
+        <div class="toggle on" id="tg-round">
+          <div>
+            <div class="t-txt">Rundreise</div>
+            <div class="t-sub">Zurück zum Startpunkt</div>
+          </div>
+          <div class="switch"></div>
+        </div>
+        <div class="toggle on" id="tg-fix">
+          <div>
+            <div class="t-txt">Fixer Start</div>
+            <div class="t-sub">Erste Adresse als Beginn</div>
+          </div>
+          <div class="switch"></div>
+        </div>
+      </div>
+
+      <button class="run" id="run">Route optimieren</button>
+
+      <div class="status" id="status">
+        <div class="track"><i id="fill"></i></div>
+        <div class="stxt" id="stxt"></div>
+      </div>
+
+      <div class="banner warn" id="warn"></div>
+      <div class="banner err" id="err"></div>
+
+      <div class="result" id="result">
+        <div class="totals">
+          <div class="big"><span id="d-unit-pre"></span><b id="d-total">0</b> <span id="d-unit">km</span></div>
+          <div class="time">
+            <div class="v" id="t-total">—</div>
+            <div class="k">Fahrzeit</div>
+          </div>
+        </div>
+        <div class="meta" id="meta"></div>
+        <ol class="log" id="log"></ol>
+        <div class="failed-box" id="failedbox"></div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="map-wrap">
+    <div id="map"></div>
+    <div class="empty" id="empty">
+      <div class="glyph">Keine Route</div>
+      <div class="sub">Adressen eingeben und optimieren. Die berechnete Tour erscheint hier auf der Karte.</div>
+    </div>
+  </div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+
+const map = L.map('map', { zoomControl: true, attributionControl: true }).setView([52.52, 13.40], 11);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+  maxZoom: 20, attribution: '&copy; OpenStreetMap &copy; CARTO'
+}).addTo(map);
+let layer = L.layerGroup().addTo(map);
+
+let optimizeBy = 'distance';
+
+// Segmented control
+$('segopt').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  [...$('segopt').children].forEach(x => x.classList.remove('on'));
+  b.classList.add('on'); optimizeBy = b.dataset.by;
+});
+// Toggles
+['tg-round', 'tg-fix'].forEach(id => $(id).addEventListener('click', () => $(id).classList.toggle('on')));
+
+// ---- Formatierung ----
+function fmtDist(m) {
+  return m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + ' km' : Math.round(m) + ' m';
+}
+function fmtDur(s) {
+  const h = Math.floor(s / 3600), mi = Math.round((s % 3600) / 60);
+  return h ? `${h} h ${mi} min` : `${mi} min`;
+}
+function markerIcon(num, isStart) {
+  return L.divIcon({
+    className: '',
+    html: `<div class="marker${isStart ? ' start' : ''}"><div class="drop"><b>${num}</b></div></div>`,
+    iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -28]
+  });
+}
+
+// ---- Fake-Progress (Backend geocodet synchron, ~1 Sek/Adresse) ----
+let progTimer = null;
+function startProgress(nAddr) {
+  const est = Math.max(2, nAddr * 1.15 + 1.5); // Sekunden, grob
+  let t = 0;
+  $('status').classList.add('on');
+  $('fill').style.width = '4%';
+  $('stxt').textContent = 'Geocoding & Optimierung …';
+  clearInterval(progTimer);
+  progTimer = setInterval(() => {
+    t += 0.2;
+    const pct = Math.min(92, (t / est) * 92);
+    $('fill').style.width = pct.toFixed(0) + '%';
+  }, 200);
+}
+function endProgress() {
+  clearInterval(progTimer);
+  $('fill').style.width = '100%';
+  setTimeout(() => $('status').classList.remove('on'), 450);
+}
+
+function showErr(msg) { $('err').textContent = msg; $('err').classList.add('on'); }
+function clearBanners() { $('err').classList.remove('on'); $('warn').classList.remove('on'); }
+
+// ---- Hauptlauf ----
+async function run() {
+  const addresses = $('addr').value.split('\n').map(s => s.trim()).filter(Boolean);
+  if (addresses.length < 2) { showErr('Bitte mindestens 2 Adressen eingeben.'); return; }
+
+  clearBanners();
+  $('result').classList.remove('on');
+  $('run').disabled = true;
+  startProgress(addresses.length);
+
+  const payload = {
+    addresses,
+    roundtrip: $('tg-round').classList.contains('on'),
+    fix_start: $('tg-fix').classList.contains('on'),
+    optimize_by: optimizeBy
+  };
+
+  try {
+    const res = await fetch('/api/optimize', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    endProgress();
+    $('run').disabled = false;
+    if (!res.ok) { showErr(data.error || 'Unbekannter Fehler.'); return; }
+    render(data);
+  } catch (e) {
+    endProgress();
+    $('run').disabled = false;
+    showErr('Server nicht erreichbar. Läuft app.py? (' + e.message + ')');
+  }
+}
+
+function render(d) {
+  layer.clearLayers();
+  $('empty').classList.add('hidden');
+
+  // Route-Geometrie mit Casing
+  const path = d.geometry;
+  L.polyline(path, { color: '#0b2226', weight: 7, opacity: 0.35 }).addTo(layer);
+  L.polyline(path, { color: '#f2664a', weight: 4, opacity: 0.95 }).addTo(layer);
+
+  // Marker
+  d.stops.forEach((s, i) => {
+    L.marker([s.lat, s.lng], { icon: markerIcon(i + 1, i === 0) })
+      .bindPopup(`<b>${i + 1}.</b> ${s.label}`)
+      .addTo(layer);
+  });
+  map.fitBounds(L.latLngBounds(path), { padding: [50, 50] });
+
+  // Totals
+  const km = d.total_distance;
+  $('d-total').textContent = km >= 1000 ? (km / 1000).toFixed(1) : Math.round(km);
+  $('d-unit').textContent = km >= 1000 ? 'km' : 'm';
+  $('t-total').textContent = fmtDur(d.total_duration);
+
+  const byTxt = d.optimize_by === 'duration' ? 'nach Fahrzeit' : 'nach Strecke';
+  $('meta').textContent =
+    `${d.stops.length} Stopps · ${d.roundtrip ? 'Rundreise' : 'offene Tour'} · optimiert ${byTxt}`;
+
+  // Fallback-Banner
+  if (d.fallback) {
+    $('warn').innerHTML = 'OSRM nicht erreichbar — gerechnet mit <b>Luftlinie</b> statt Straßendistanz. Reihenfolge meist trotzdem brauchbar.';
+    $('warn').classList.add('on');
+  }
+
+  // Wegprotokoll
+  const log = $('log'); log.innerHTML = '';
+  d.stops.forEach((s, i) => {
+    const li = document.createElement('li');
+    if (i === 0) li.className = 'start';
+    const legHtml = i === 0 ? '' :
+      `<div class="leg"><div class="d">${fmtDist(s.leg_distance)}</div><div class="t">${fmtDur(s.leg_duration)}</div></div>`;
+    li.innerHTML =
+      `<div class="node">${i + 1}</div>` +
+      `<div class="info"><div class="place">${s.label}</div>` +
+      `<div class="coord">${s.lat.toFixed(4)}, ${s.lng.toFixed(4)}</div></div>` +
+      legHtml;
+    log.appendChild(li);
+  });
+  if (d.roundtrip && d.return_leg) {
+    const li = document.createElement('li');
+    li.className = 'back';
+    li.innerHTML =
+      `<div class="node">↩</div>` +
+      `<div class="info"><div class="place">zurück zum Start</div></div>` +
+      `<div class="leg"><div class="d">${fmtDist(d.return_leg.distance)}</div>` +
+      `<div class="t">${fmtDur(d.return_leg.duration)}</div></div>`;
+    log.appendChild(li);
+  }
+
+  // Failed
+  const fb = $('failedbox'); fb.innerHTML = '';
+  (d.failed || []).forEach(f => {
+    const div = document.createElement('div');
+    div.className = 'fitem';
+    div.textContent = '× nicht gefunden: ' + f;
+    fb.appendChild(div);
+  });
+
+  $('result').classList.add('on');
+}
+
+$('run').addEventListener('click', run);
+</script>
+</body>
+</html>

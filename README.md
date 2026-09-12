@@ -1,8 +1,8 @@
 # Routenplaner
 
-Tourenoptimierung für viele Adressen. Geocoding über Nominatim, echte
-Fahrdistanzen über OSRM, TSP gelöst mit Google OR-Tools. Schönes Web-Frontend
-mit Karte.
+Tour optimization for many addresses. Geocoding via Nominatim, real driving
+distances via OSRM, TSP solved with Google OR-Tools. Clean web frontend with a
+map.
 
 ## Setup
 
@@ -11,42 +11,42 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Dann im Browser: http://localhost:5000
+Then open http://localhost:5000 in your browser.
 
-## Bedienung
+## Usage
 
-- Adressen in das Feld, eine pro Zeile. Statt Adresse geht auch direkt `lat, lng`
-  (überspringt das Geocoding).
-- **Optimieren nach**: kürzeste Strecke oder schnellste Fahrzeit.
-- **Rundreise**: zurück zum Start, oder offene Tour.
-- **Fixer Start**: erste Adresse als Beginn, sonst sucht der Solver auch den
-  besten Startpunkt.
+- Addresses go in the text field, one per line. You can also pass `lat, lng`
+  directly instead of an address (this skips geocoding).
+- **Optimize for**: shortest distance or fastest driving time.
+- **Round trip**: return to the start, or leave the tour open.
+- **Fixed start**: use the first address as the starting point, otherwise the
+  solver also picks the best starting point.
 
-Ergebnis: optimierte Reihenfolge auf der Karte (echte Straßengeometrie) plus
-Wegprotokoll mit Distanz und Fahrzeit je Etappe.
+Result: the optimized order on the map (real street geometry) plus a route log
+with distance and driving time per leg.
 
-## Wie es rechnet
+## How it computes
 
-1. **Geocoding** (Nominatim): Adresse → Koordinaten. Nominatim erlaubt max
-   1 Anfrage/Sekunde, 50 Adressen dauern also ~1 Minute beim ersten Lauf.
-   Ergebnisse werden im Prozess gecacht.
-2. **Distanzmatrix** (OSRM `/table`): echte Fahrdistanzen und -zeiten zwischen
-   allen Punkten in einem Aufruf.
-3. **TSP** (OR-Tools): Reihenfolge mit minimaler Gesamtstrecke bzw. -zeit.
-   Path-Cheapest-Arc als Startlösung, dann Guided Local Search. Bei 50 Punkten
-   praktisch optimal in wenigen Sekunden.
-4. **Geometrie** (OSRM `/route`): die tatsächliche Linie entlang der Straßen für
-   die finale Reihenfolge.
+1. **Geocoding** (Nominatim): address → coordinates. Nominatim allows at most
+   1 request per second, so 50 addresses take about a minute on the first run.
+   Results are cached in-process.
+2. **Distance matrix** (OSRM `/table`): real driving distances and times between
+   all points in a single call.
+3. **TSP** (OR-Tools): the order with minimal total distance or time.
+   Path-Cheapest-Arc as the initial solution, then Guided Local Search. For 50
+   points this is practically optimal within a few seconds.
+4. **Geometry** (OSRM `/route`): the actual line along the streets for the final
+   order.
 
-## OSRM: Demo-Server vs. eigener Server
+## OSRM: demo server vs. your own server
 
-Standardmäßig nutzt das Tool den öffentlichen OSRM-Demo-Server
-(`router.project-osrm.org`). Der ist für Tests okay, hat aber Fair-Use-Limits
-und nur das `driving`-Profil. Für ernsthaften oder häufigen Einsatz lieber
-eigenen OSRM per Docker:
+By default the tool uses the public OSRM demo server
+(`router.project-osrm.org`). That is fine for testing, but it has fair-use
+limits and only the `driving` profile. For serious or frequent use, run your own
+OSRM via Docker:
 
 ```bash
-# Beispiel: Karte von Brandenburg
+# Example: map of Brandenburg
 wget https://download.geofabrik.de/europe/germany/brandenburg-latest.osm.pbf
 docker run -t -v "${PWD}:/data" ghcr.io/project-osrm/osrm-backend osrm-extract -p /opt/car.lua /data/brandenburg-latest.osm.pbf
 docker run -t -v "${PWD}:/data" ghcr.io/project-osrm/osrm-backend osrm-partition /data/brandenburg-latest.osrm
@@ -54,45 +54,34 @@ docker run -t -v "${PWD}:/data" ghcr.io/project-osrm/osrm-backend osrm-customize
 docker run -t -i -p 5001:5000 -v "${PWD}:/data" ghcr.io/project-osrm/osrm-backend osrm-routed --algorithm mld /data/brandenburg-latest.osrm
 ```
 
-Dann den Routenplaner mit eigenem OSRM starten:
+Then start the route planner against your own OSRM:
 
 ```bash
 OSRM_URL=http://localhost:5001 python app.py
 ```
 
-Falls OSRM nicht erreichbar ist, fällt das Tool automatisch auf Luftlinie
-(Haversine) zurück und zeigt das an. Reihenfolge bleibt meist brauchbar, die
-Distanzen sind dann aber Luftlinie statt Straße.
+If OSRM is unreachable, the tool automatically falls back to straight-line
+(Haversine) distances and says so. The order usually stays usable, but the
+distances are then as-the-crow-flies rather than along roads.
 
-## Konfiguration (Umgebungsvariablen)
+## Configuration (environment variables)
 
-| Variable        | Default                                   | Zweck                          |
-|-----------------|-------------------------------------------|--------------------------------|
-| `OSRM_URL`      | `https://router.project-osrm.org`         | OSRM-Server                    |
-| `NOMINATIM_URL` | `https://nominatim.openstreetmap.org/search` | Geocoder                    |
-| `GEOCODER_UA`   | `routenplaner-local/1.0`                  | User-Agent für Nominatim       |
+| Variable        | Default                                      | Purpose                   |
+|-----------------|----------------------------------------------|---------------------------|
+| `OSRM_URL`      | `https://router.project-osrm.org`            | OSRM server               |
+| `NOMINATIM_URL` | `https://nominatim.openstreetmap.org/search` | Geocoder                  |
+| `GEOCODER_UA`   | `routenplaner-local/1.0`                     | User-Agent for Nominatim  |
 
-## Dateien
+## Files
 
 ```
-app.py              Flask-Backend: Geocoding, OSRM, OR-Tools-Solver
-static/index.html   Frontend (eigenständig, kein Build nötig)
+app.py              Flask backend: geocoding, OSRM, OR-Tools solver
+static/index.html   Frontend (standalone, no build step)
 requirements.txt
 LICENSE             MIT
 .gitignore
 ```
 
-## Auf GitHub pushen
+## License
 
-Das Repo ist lokal schon initialisiert (ein Commit). Neues leeres Repo auf
-GitHub anlegen, dann:
-
-```bash
-git remote add origin git@github.com:row56/routenplaner.git
-git branch -M main
-git push -u origin main
-```
-
-## Lizenz
-
-MIT. Bei Bedarf einfach `LICENSE` austauschen.
+MIT. Swap out `LICENSE` if you need something else.

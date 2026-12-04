@@ -9,18 +9,18 @@ dist/
 *.egg-info/
 .eggs/
 
-# Virtuelle Umgebungen
+# Virtual environments
 .venv/
 venv/
 env/
 ENV/
 
-# OSRM-Daten (gross, nicht ins Repo)
+# OSRM data (large, keep out of the repo)
 *.osm.pbf
 *.osrm
 *.osrm.*
 
-# Lokale Konfiguration / Secrets
+# Local config / secrets
 .env
 .env.*
 
@@ -34,4 +34,3 @@ Thumbs.db
 # Logs / Cache
 *.log
 .cache/
-geocode_cache.sqlite

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Route — Tourenoptimierung</title>
+<title>Route · tour optimization</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -128,7 +128,7 @@
     border-radius: 4px;
   }
 
-  /* ---- Optionen ---- */
+  /* ---- Options ---- */
   .opts { margin-top: 22px; display: flex; flex-direction: column; gap: 4px; }
 
   .seg { margin-bottom: 16px; }
@@ -222,7 +222,7 @@
   .banner.warn { background: #2c2316; border: 1px solid #5a4523; color: #e8cd95; }
   .banner.err  { background: #2e1814; border: 1px solid #693026; color: #f0b3a6; }
 
-  /* ===================== Ergebnis ===================== */
+  /* ===================== Result ===================== */
   .result { display: none; margin-top: 26px; }
   .result.on { display: block; }
 
@@ -247,7 +247,7 @@
   .totals .time .k { font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); }
   .meta { margin-top: 11px; font-family: var(--mono); font-size: 11px; color: var(--faint); letter-spacing: 0.02em; }
 
-  /* ---- Wegprotokoll-Timeline (Signature) ---- */
+  /* ---- Route log timeline ---- */
   ol.log { list-style: none; margin: 20px 0 0; padding: 0; }
   ol.log li {
     position: relative;
@@ -256,7 +256,7 @@
     gap: 13px;
     padding-bottom: 20px;
   }
-  ol.log li::before {            /* Verbindungslinie */
+  ol.log li::before {            /* connector line */
     content: "";
     position: absolute;
     left: 14px; top: 26px; bottom: -4px;
@@ -290,6 +290,7 @@
   /* ===================== Map ===================== */
   #map { flex: 1; height: 100%; background: #e8eae6; }
   .leaflet-container { font-family: var(--body); }
+  .leaflet-tile-pane { filter: grayscale(1) brightness(1.06) contrast(0.92); }  /* muted base map */
 
   .marker { position: relative; }
   .marker .drop {
@@ -343,44 +344,44 @@
         <h1>ROUTE</h1>
         <span class="dot"></span>
       </div>
-      <div class="tag" style="margin-top:6px">Tourenoptimierung · OSRM + OR-Tools</div>
+      <div class="tag" style="margin-top:6px">Tour optimization · OSRM + OR-Tools</div>
     </div>
 
     <div class="console-body">
-      <label class="lbl" for="addr">Adressen — eine pro Zeile</label>
+      <label class="lbl" for="addr">Addresses, one per line</label>
       <textarea id="addr" spellcheck="false" placeholder="Brandenburger Tor, Berlin
 Alexanderplatz, Berlin
 Schloss Charlottenburg, Berlin
 Mauerpark, Berlin
 52.5163, 13.3777"></textarea>
-      <div class="note">Adressen oder direkt <code>lat, lng</code>. Erste Zeile = Start, wenn fixer Start aktiv ist.</div>
+      <div class="note">Addresses or <code>lat, lng</code>. With fixed start on, the first line is the start.</div>
 
       <div class="opts">
         <div class="seg" style="margin-top:22px">
-          <span class="lbl">Optimieren nach</span>
+          <span class="lbl">Optimize for</span>
           <div class="segctl" id="segopt">
-            <button data-by="distance" class="on">Kürzeste Strecke</button>
-            <button data-by="duration">Schnellste Zeit</button>
+            <button data-by="distance" class="on">Shortest distance</button>
+            <button data-by="duration">Fastest time</button>
           </div>
         </div>
 
         <div class="toggle on" id="tg-round">
           <div>
-            <div class="t-txt">Rundreise</div>
-            <div class="t-sub">Zurück zum Startpunkt</div>
+            <div class="t-txt">Round trip</div>
+            <div class="t-sub">Return to the start</div>
           </div>
           <div class="switch"></div>
         </div>
         <div class="toggle on" id="tg-fix">
           <div>
-            <div class="t-txt">Fixer Start</div>
-            <div class="t-sub">Erste Adresse als Beginn</div>
+            <div class="t-txt">Fixed start</div>
+            <div class="t-sub">Start at the first address</div>
           </div>
           <div class="switch"></div>
         </div>
       </div>
 
-      <button class="run" id="run">Route optimieren</button>
+      <button class="run" id="run">Optimize route</button>
 
       <div class="status" id="status">
         <div class="track"><i id="fill"></i></div>
@@ -395,7 +396,7 @@ Mauerpark, Berlin
           <div class="big"><span id="d-unit-pre"></span><b id="d-total">0</b> <span id="d-unit">km</span></div>
           <div class="time">
             <div class="v" id="t-total">—</div>
-            <div class="k">Fahrzeit</div>
+            <div class="k">Driving time</div>
           </div>
         </div>
         <div class="meta" id="meta"></div>
@@ -408,18 +409,19 @@ Mauerpark, Berlin
   <div class="map-wrap">
     <div id="map"></div>
     <div class="empty" id="empty">
-      <div class="glyph">Keine Route</div>
-      <div class="sub">Adressen eingeben und optimieren. Die berechnete Tour erscheint hier auf der Karte.</div>
+      <div class="glyph">No route yet</div>
+      <div class="sub">Enter addresses and optimize. The tour shows up here on the map.</div>
     </div>
   </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
 const map = L.map('map', { zoomControl: true, attributionControl: true }).setView([52.52, 13.40], 11);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-  maxZoom: 20, attribution: '&copy; OpenStreetMap &copy; CARTO'
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 }).addTo(map);
 let layer = L.layerGroup().addTo(map);
 
@@ -434,7 +436,7 @@ $('segopt').addEventListener('click', e => {
 // Toggles
 ['tg-round', 'tg-fix'].forEach(id => $(id).addEventListener('click', () => $(id).classList.toggle('on')));
 
-// ---- Formatierung ----
+// ---- Formatting ----
 function fmtDist(m) {
   return m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + ' km' : Math.round(m) + ' m';
 }
@@ -450,14 +452,14 @@ function markerIcon(num, isStart) {
   });
 }
 
-// ---- Fake-Progress (Backend geocodet synchron, ~1 Sek/Adresse) ----
+// ---- Estimated progress (backend geocodes synchronously, ~1 s per address) ----
 let progTimer = null;
 function startProgress(nAddr) {
-  const est = Math.max(2, nAddr * 1.15 + 1.5); // Sekunden, grob
+  const est = Math.max(2, nAddr * 1.15 + 1.5); // seconds, rough
   let t = 0;
   $('status').classList.add('on');
   $('fill').style.width = '4%';
-  $('stxt').textContent = 'Geocoding & Optimierung …';
+  $('stxt').textContent = 'Geocoding and optimizing …';
   clearInterval(progTimer);
   progTimer = setInterval(() => {
     t += 0.2;
@@ -474,10 +476,10 @@ function endProgress() {
 function showErr(msg) { $('err').textContent = msg; $('err').classList.add('on'); }
 function clearBanners() { $('err').classList.remove('on'); $('warn').classList.remove('on'); }
 
-// ---- Hauptlauf ----
+// ---- Main run ----
 async function run() {
   const addresses = $('addr').value.split('\n').map(s => s.trim()).filter(Boolean);
-  if (addresses.length < 2) { showErr('Bitte mindestens 2 Adressen eingeben.'); return; }
+  if (addresses.length < 2) { showErr('Enter at least 2 addresses.'); return; }
 
   clearBanners();
   $('result').classList.remove('on');
@@ -500,12 +502,12 @@ async function run() {
     const data = await res.json();
     endProgress();
     $('run').disabled = false;
-    if (!res.ok) { showErr(data.error || 'Unbekannter Fehler.'); return; }
+    if (!res.ok) { showErr((data.error || 'Unknown error.') + (data.failed && data.failed.length ? ' ' + data.failed.join('; ') : '')); return; }
     render(data);
   } catch (e) {
     endProgress();
     $('run').disabled = false;
-    showErr('Server nicht erreichbar. Läuft app.py? (' + e.message + ')');
+    showErr('Server not reachable. Is app.py running? (' + e.message + ')');
   }
 }
 
@@ -513,7 +515,7 @@ function render(d) {
   layer.clearLayers();
   $('empty').classList.add('hidden');
 
-  // Route-Geometrie mit Casing
+  // Route geometry with casing
   const path = d.geometry;
   L.polyline(path, { color: '#0b2226', weight: 7, opacity: 0.35 }).addTo(layer);
   L.polyline(path, { color: '#f2664a', weight: 4, opacity: 0.95 }).addTo(layer);
@@ -521,7 +523,7 @@ function render(d) {
   // Marker
   d.stops.forEach((s, i) => {
     L.marker([s.lat, s.lng], { icon: markerIcon(i + 1, i === 0) })
-      .bindPopup(`<b>${i + 1}.</b> ${s.label}`)
+      .bindPopup(`<b>${i + 1}.</b> ${esc(s.label)}`)
       .addTo(layer);
   });
   map.fitBounds(L.latLngBounds(path), { padding: [50, 50] });
@@ -532,17 +534,17 @@ function render(d) {
   $('d-unit').textContent = km >= 1000 ? 'km' : 'm';
   $('t-total').textContent = fmtDur(d.total_duration);
 
-  const byTxt = d.optimize_by === 'duration' ? 'nach Fahrzeit' : 'nach Strecke';
+  const byTxt = d.optimize_by === 'duration' ? 'for time' : 'for distance';
   $('meta').textContent =
-    `${d.stops.length} Stopps · ${d.roundtrip ? 'Rundreise' : 'offene Tour'} · optimiert ${byTxt}`;
+    `${d.stops.length} stops · ${d.roundtrip ? 'round trip' : 'open tour'} · optimized ${byTxt}`;
 
-  // Fallback-Banner
+  // Fallback banner
   if (d.fallback) {
-    $('warn').innerHTML = 'OSRM nicht erreichbar — gerechnet mit <b>Luftlinie</b> statt Straßendistanz. Reihenfolge meist trotzdem brauchbar.';
+    $('warn').innerHTML = 'OSRM not reachable, so distances are <b>straight-line</b> instead of by road. The order is usually still usable.';
     $('warn').classList.add('on');
   }
 
-  // Wegprotokoll
+  // Route log
   const log = $('log'); log.innerHTML = '';
   d.stops.forEach((s, i) => {
     const li = document.createElement('li');
@@ -551,7 +553,7 @@ function render(d) {
       `<div class="leg"><div class="d">${fmtDist(s.leg_distance)}</div><div class="t">${fmtDur(s.leg_duration)}</div></div>`;
     li.innerHTML =
       `<div class="node">${i + 1}</div>` +
-      `<div class="info"><div class="place">${s.label}</div>` +
+      `<div class="info"><div class="place">${esc(s.label)}</div>` +
       `<div class="coord">${s.lat.toFixed(4)}, ${s.lng.toFixed(4)}</div></div>` +
       legHtml;
     log.appendChild(li);
@@ -561,7 +563,7 @@ function render(d) {
     li.className = 'back';
     li.innerHTML =
       `<div class="node">↩</div>` +
-      `<div class="info"><div class="place">zurück zum Start</div></div>` +
+      `<div class="info"><div class="place">back to start</div></div>` +
       `<div class="leg"><div class="d">${fmtDist(d.return_leg.distance)}</div>` +
       `<div class="t">${fmtDur(d.return_leg.duration)}</div></div>`;
     log.appendChild(li);
@@ -572,7 +574,7 @@ function render(d) {
   (d.failed || []).forEach(f => {
     const div = document.createElement('div');
     div.className = 'fitem';
-    div.textContent = '× nicht gefunden: ' + f;
+    div.textContent = '× not found: ' + f;
     fb.appendChild(div);
   });
 
